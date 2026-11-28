@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       torrent_source:
-        description: 'رابط Magnet أو اسم ملف .torrent المرفوع في المستودع'
+        description: 'Magnet link or name of a .torrent file uploaded to the repository'
         required: true
         default: 'file.torrent'
       release_name:
-        description: 'اسم الملف المضغوط النهائي (بدون مسافات)'
+        description: 'Final compressed filename (without spaces)'
         required: true
         default: 'archive'
 
@@ -19,11 +19,11 @@ jobs:
   process-torrent:
     runs-on: ubuntu-latest
     steps:
-      # 1. جلب ملفات المستودع (بما فيها ملف .torrent) إلى السيرفر
+      # 1. Retrieve repository files, including the .torrent file
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. تفريغ مساحة تخزين إضافية (حوالي 30 جيجابايت)
+      # 2. Free up additional disk space (approximately 30 GB)
       - name: Free up disk space
         run: |
           sudo rm -rf /usr/share/dotnet
@@ -31,13 +31,13 @@ jobs:
           sudo rm -rf "/usr/local/share/boost"
           sudo rm -rf "$AGENT_TOOLSDIRECTORY"
 
-      # 3. تثبيت أدوات التحميل والضغط
+      # 3. Install download and compression tools
       - name: Install tools
         run: |
           sudo apt-get update
           sudo apt-get install -y p7zip-full aria2
 
-      # 4. تحميل التورنت (يدعم الملف المحلي أو رابط Magnet/URL)
+      # 4. Download the torrent (supports local files or Magnet/URL links)
       - name: Download Torrent
         run: |
           mkdir work && cd work
@@ -49,7 +49,7 @@ jobs:
           fi
           rm -f *.torrent
 
-      # 5. ضغط وتقسيم المحتوى (Normal -mx=5) مع استغلال كل الأنوية وعرض التقدم
+      # 5. Compress and split the content (Normal -mx=5) using all cores and show progress
       - name: Compress and Split (1.9GB)
         run: |
           cd work
@@ -57,7 +57,7 @@ jobs:
           cd ..
           rm -rf work
 
-      # 6. إنشاء Release ورفع جميع الأجزاء تلقائياً
+      # 6. Create a release and upload all parts automatically
       - name: Upload to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
