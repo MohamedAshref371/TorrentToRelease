@@ -49,11 +49,11 @@ jobs:
           fi
           rm -f *.torrent
 
-      # 5. ضغط وتقسيم المحتوى مع عرض نسبة التقدم في السجل
+      # 5. ضغط وتقسيم المحتوى (Normal -mx=5) مع استغلال كل الأنوية وعرض التقدم
       - name: Compress and Split (1.9GB)
         run: |
           cd work
-          7z a -t7z -mx=5 -v1900m -bsp1 "../${{ github.event.inputs.release_name }}.7z" *
+          7z a -t7z -mx=5 -mmt=on -md=64m -v1900m -bsp1 "../${{ github.event.inputs.release_name }}.7z" *
           cd ..
           rm -rf work
 
