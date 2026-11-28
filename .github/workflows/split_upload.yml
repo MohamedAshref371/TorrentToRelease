@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       torrent_source:
-        description: 'رابط Magnet أو رابط مباشر لملف .torrent'
+        description: 'رابط Magnet أو اسم ملف .torrent المرفوع في المستودع'
         required: true
+        default: 'file.torrent'
       release_name:
         description: 'اسم الملف المضغوط النهائي (بدون مسافات)'
         required: true
@@ -18,7 +19,11 @@ jobs:
   process-torrent:
     runs-on: ubuntu-latest
     steps:
-      # 1. تفريغ مساحة تخزين إضافية (حوالي 30 جيجابايت)
+      # 1. جلب ملفات المستودع (بما فيها ملف .torrent) إلى السيرفر
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. تفريغ مساحة تخزين إضافية (حوالي 30 جيجابايت)
       - name: Free up disk space
         run: |
           sudo rm -rf /usr/share/dotnet
@@ -26,20 +31,25 @@ jobs:
           sudo rm -rf "/usr/local/share/boost"
           sudo rm -rf "$AGENT_TOOLSDIRECTORY"
 
-      # 2. تثبيت أدوات التحميل والضغط
+      # 3. تثبيت أدوات التحميل والضغط
       - name: Install tools
         run: |
           sudo apt-get update
           sudo apt-get install -y p7zip-full aria2
 
-      # 3. تحميل التورنت وإيقاف الرفع (Seed) فور الاكتمال
+      # 4. تحميل التورنت (يدعم الملف المحلي أو رابط Magnet/URL)
       - name: Download Torrent
         run: |
           mkdir work && cd work
-          aria2c --seed-time=0 --bt-stop-timeout=600 --max-connection-per-server=16 "${{ github.event.inputs.torrent_source }}"
+          SRC="${{ github.event.inputs.torrent_source }}"
+          if [ -f "../$SRC" ]; then
+            aria2c --seed-time=0 --bt-stop-timeout=600 --max-connection-per-server=16 "../$SRC"
+          else
+            aria2c --seed-time=0 --bt-stop-timeout=600 --max-connection-per-server=16 "$SRC"
+          fi
           rm -f *.torrent
 
-      # 4. ضغط وتقسيم المحتوى إلى أجزاء 1.9 جيجا وحذف الأصل
+      # 5. ضغط وتقسيم المحتوى إلى أجزاء 1.9 جيجا وحذف الأصل
       - name: Compress and Split (1.9GB)
         run: |
           cd work
@@ -47,7 +57,7 @@ jobs:
           cd ..
           rm -rf work
 
-      # 5. إنشاء Release ورفع جميع الأجزاء تلقائياً
+      # 6. إنشاء Release ورفع جميع الأجزاء تلقائياً
       - name: Upload to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
