@@ -1,0 +1,56 @@
+name: Torrent Download, Split 7z and Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      torrent_source:
+        description: 'رابط Magnet أو رابط مباشر لملف .torrent'
+        required: true
+      release_name:
+        description: 'اسم الملف المضغوط النهائي (بدون مسافات)'
+        required: true
+        default: 'archive'
+
+permissions:
+  contents: write
+
+jobs:
+  process-torrent:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. تفريغ مساحة تخزين إضافية (حوالي 30 جيجابايت)
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+
+      # 2. تثبيت أدوات التحميل والضغط
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full aria2
+
+      # 3. تحميل التورنت وإيقاف الرفع (Seed) فور الاكتمال
+      - name: Download Torrent
+        run: |
+          mkdir work && cd work
+          aria2c --seed-time=0 --bt-stop-timeout=600 --max-connection-per-server=16 "${{ github.event.inputs.torrent_source }}"
+          rm -f *.torrent
+
+      # 4. ضغط وتقسيم المحتوى إلى أجزاء 1.9 جيجا وحذف الأصل
+      - name: Compress and Split (1.9GB)
+        run: |
+          cd work
+          7z a -t7z -mx=5 -v1900m "../${{ github.event.inputs.release_name }}.7z" *
+          cd ..
+          rm -rf work
+
+      # 5. إنشاء Release ورفع جميع الأجزاء تلقائياً
+      - name: Upload to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v-${{ github.run_number }}"
+          name: "${{ github.event.inputs.release_name }} (Parted)"
+          files: "${{ github.event.inputs.release_name }}.7z.*"
