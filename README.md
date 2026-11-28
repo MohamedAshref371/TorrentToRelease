@@ -1,4 +1,4 @@
-# DownloadTester
+# Torrent To Release
 
 DownloadTester is a GitHub Actions workflow for downloading torrent content, compressing it into a 7z archive, splitting the archive into parts, and publishing those parts as a GitHub Release.
 
