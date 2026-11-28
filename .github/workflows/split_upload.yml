@@ -49,11 +49,11 @@ jobs:
           fi
           rm -f *.torrent
 
-      # 5. ضغط وتقسيم المحتوى إلى أجزاء 1.9 جيجا وحذف الأصل
+      # 5. ضغط وتقسيم المحتوى مع عرض نسبة التقدم في السجل
       - name: Compress and Split (1.9GB)
         run: |
           cd work
-          7z a -t7z -mx=5 -v1900m "../${{ github.event.inputs.release_name }}.7z" *
+          7z a -t7z -mx=5 -v1900m -bsp1 "../${{ github.event.inputs.release_name }}.7z" *
           cd ..
           rm -rf work
 
