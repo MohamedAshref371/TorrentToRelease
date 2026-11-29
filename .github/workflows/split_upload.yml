@@ -73,7 +73,7 @@ jobs:
           set -eo pipefail
           shopt -s dotglob nullglob
           cd work
-          7z a -t7z -mx=3 -mmt=on -md=64m -v1900m -bsp1 "../${RELEASE_NAME}.7z" ./* \
+          7z a -t7z -mx=3 -mmt=on -v1900m -bsp1 "../${RELEASE_NAME}.7z" ./* \
             | stdbuf -oL tr '\r\b' '\n\n' \
             | awk 'match($0, /[0-9]+%/) {
                 p = substr($0, RSTART, RLENGTH-1) + 0
