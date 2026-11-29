@@ -37,23 +37,31 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y p7zip-full aria2
 
-      # 4. Download the torrent (supports local files or Magnet/URL links)
+      # 4. Download the torrent
       - name: Download Torrent
+        env:
+          TORRENT_SOURCE: ${{ github.event.inputs.torrent_source }}
         run: |
           mkdir work && cd work
-          SRC="${{ github.event.inputs.torrent_source }}"
-          if [ -f "../$SRC" ]; then
-            aria2c --seed-time=0 --bt-stop-timeout=600 --max-connection-per-server=16 "../$SRC"
-          else
-            aria2c --seed-time=0 --bt-stop-timeout=600 --max-connection-per-server=16 "$SRC"
-          fi
+          if [ -f "../$TORRENT_SOURCE" ]; then SRC="../$TORRENT_SOURCE"; else SRC="$TORRENT_SOURCE"; fi
+          aria2c --seed-time=0 --bt-stop-timeout=600 \
+                 --file-allocation=none --summary-interval=60 "$SRC"
           rm -f *.torrent
 
-      # 5. Compress and split the content (Normal -mx=5) using all cores and show progress
+      # 5. Compress and split with progress percentage
       - name: Compress and Split (1.9GB)
+        shell: bash
+        env:
+          RELEASE_NAME: ${{ github.event.inputs.release_name }}
         run: |
+          set -eo pipefail
           cd work
-          7z a -t7z -mx=5 -mmt=on -md=64m -v1900m -bsp1 "../${{ github.event.inputs.release_name }}.7z" *
+          7z a -t7z -mx=5 -mmt=on -md=64m -v1900m -bsp1 "../${RELEASE_NAME}.7z" ./* \
+            | stdbuf -oL tr '\r\b' '\n\n' \
+            | awk 'match($0, /[0-9]+%/) {
+                p = substr($0, RSTART, RLENGTH-1) + 0
+                if (p >= last + 5) { print "Compression progress: " p "%"; fflush(); last = p }
+              }'
           cd ..
           rm -rf work
 
