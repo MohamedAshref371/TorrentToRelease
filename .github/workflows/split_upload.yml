@@ -8,7 +8,7 @@ on:
         required: true
         default: 'file.torrent'
       release_name:
-        description: 'Final compressed filename (without spaces)'
+        description: 'Final compressed filename (letters, digits, dot, dash, underscore only)'
         required: true
         default: 'archive'
 
@@ -19,17 +19,33 @@ jobs:
   process-torrent:
     runs-on: ubuntu-latest
     steps:
+      # 0. Validate release_name before doing any work
+      - name: Validate release_name
+        env:
+          RELEASE_NAME: ${{ github.event.inputs.release_name }}
+        run: |
+          if [[ ! "$RELEASE_NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid release_name: use only letters, digits, dot, dash, underscore (no spaces)."
+            exit 1
+          fi
+
       # 1. Retrieve repository files, including the .torrent file
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Free up additional disk space (approximately 30 GB)
+      # 2. Free up additional disk space
       - name: Free up disk space
         run: |
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /opt/ghc
-          sudo rm -rf "/usr/local/share/boost"
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          df -h /
+          sudo rm -rf /usr/share/dotnet \
+                      /usr/local/lib/android \
+                      /opt/ghc \
+                      /opt/hostedtoolcache \
+                      /usr/local/share/boost \
+                      "$AGENT_TOOLSDIRECTORY"
+          sudo docker image prune --all --force || true
+          sudo apt-get clean
+          df -h /
 
       # 3. Install download and compression tools
       - name: Install tools
@@ -37,7 +53,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y p7zip-full aria2
 
-      # 4. Download the torrent
+      # 4. Download the torrent (supports local files or Magnet/URL links)
       - name: Download Torrent
         env:
           TORRENT_SOURCE: ${{ github.event.inputs.torrent_source }}
@@ -48,15 +64,16 @@ jobs:
                  --file-allocation=none --summary-interval=60 "$SRC"
           rm -f *.torrent
 
-      # 5. Compress and split with progress percentage
+      # 5. Compress and split (-mx=3) with progress percentage
       - name: Compress and Split (1.9GB)
         shell: bash
         env:
           RELEASE_NAME: ${{ github.event.inputs.release_name }}
         run: |
           set -eo pipefail
+          shopt -s dotglob nullglob
           cd work
-          7z a -t7z -mx=5 -mmt=on -md=64m -v1900m -bsp1 "../${RELEASE_NAME}.7z" ./* \
+          7z a -t7z -mx=3 -mmt=on -md=64m -v1900m -bsp1 "../${RELEASE_NAME}.7z" ./* \
             | stdbuf -oL tr '\r\b' '\n\n' \
             | awk 'match($0, /[0-9]+%/) {
                 p = substr($0, RSTART, RLENGTH-1) + 0
